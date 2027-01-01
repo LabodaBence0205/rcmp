@@ -651,6 +651,9 @@ body.gate{padding-bottom:env(safe-area-inset-bottom,0px)}
 .cam-g{display:flex;justify-content:center;gap:8px}.cam-g button{min-height:36px;padding:6px 14px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:13px}.cam-g button[aria-pressed=true]{background:var(--raise);color:var(--ink)}.cam-h{margin:0;text-align:center;font-size:13px;color:var(--muted)}
 .cam-a{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.cam-a.two{grid-template-columns:1fr 1fr;gap:10px}.cam-t{min-height:44px;border:0;background:none;color:var(--ink);font-size:15px}.cam-go{width:72px;height:72px;border-radius:50%;border:4px solid var(--ink);background:none;padding:5px}.cam-go i{display:block;width:100%;height:100%;border-radius:50%;background:var(--ink);transition:all .15s var(--ease)}.cam-go i.stop{width:26px;height:26px;margin:auto;border-radius:6px;background:var(--bad)}.cam-go:disabled{opacity:.35}
 @media(orientation:landscape) and (max-height:520px){.cam-v{width:30vh}}
+/* change days */
+.seg.three{grid-template-columns:repeat(3,1fr)}.wk-e li{border-top:1px solid var(--line)}.wk-e li:first-child{border-top:0}.wk-e button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 10px;border:0;border-radius:12px;background:none;color:var(--ink);text-align:left}.wk-e button[aria-pressed=true]{background:var(--raise);box-shadow:inset 0 0 0 1.5px var(--hot)}.wk-e button:disabled{opacity:.45;cursor:default}
+.wk-n{flex:0 0 42px;font-size:14px;color:var(--muted)}.wk-n small{display:block;font-size:13px}.wk-e i{flex:none;width:10px;height:10px;border-radius:50%}.wk-t{flex:1;min-width:0}.wk-t b{display:block;font-weight:500;font-size:15px}.wk-t small{display:block;font-size:13px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -2326,7 +2329,7 @@ async function genGymPlan(){
   let sessions=pick.map(p=>{const next=addDays(p.d,1),hard=calDay(next).some(r=>['lagree','spin','run','barrys','hyrox'].includes(r.kind));
     let i=queue.findIndex(f=>!(hard&&/leg|lower/i.test(f)));if(i<0)i=0;const f=queue.splice(i,1)[0];queue.push(f);
     const s=Math.round(p.start/5)*5;return {date:p.d,start:hhmmOf(s),end:hhmmOf(s+70),focus:f,why:`${f} is most due${hard&&!/leg|lower/i.test(f)?'; legs stay off the day before your class':''}.`}});
-  if(splitOn()){sessions=days.map(d=>{const x=splitOn().days.find(y=>y.dow===dowOf(d));if(!x||workoutsOn(d).some(w=>w.kind==='gym'))return null;const fs=freeSlots(d,75);if(!fs.length)return null;
+  if(splitOn()){sessions=days.map(d=>{const x=splitWeek(mondayOf(d)).days.find(y=>y.dow===dowOf(d));if(!x||workoutsOn(d).some(w=>w.kind==='gym'))return null;const fs=freeSlots(d,75);if(!fs.length)return null;
       let best=null;fs.forEach(([a,b])=>{const s=Math.max(a,Math.min(uh,b-70));if(best==null||Math.abs(s-uh)<Math.abs(best-uh))best=s});const s=Math.round(best/5)*5;return {date:d,start:hhmmOf(s),end:hhmmOf(s+70),focus:x.name,why:'Your set day for '+x.name+'.'}}).filter(Boolean)}
   await put('plans',gymKey(),{made:Date.now(),sessions,note:`${sessions.length} gym + ${classes.length} class${classes.length===1?'':'es'} = ${sessions.length+classes.length} sessions this week (target ${st.weekly}).`,rule:true})}
 
@@ -2689,7 +2692,8 @@ function careText(d){const c=CARE(),o=S.care[d];if(!c||!o)return '';const n=care
 /* ---------- your own weekly split (settings.split, from a plan file) ---------- */
 // days:[{name,dow,ex:[{n,s,lo,hi,kg,bw,rest,press}]}]; `ramp` = last day of the lighter start (2 sets each); `from` = logs before it don't set weights
 const splitOn=()=>!isFriend()&&S.settings.split&&(S.settings.split.days||[]).length?S.settings.split:null;
-function splitDay(skip=0){const sp=splitOn(),t=today(),mon=mondayOf(t),n=sp.days.length;
+function splitWeek(mon){const sp=splitOn();return {...sp,days:sp.days.map(x=>({...x,dow:gymDow(x.name,mon)??x.dow})).sort((a,b)=>a.dow-b.dow)}}
+function splitDay(skip=0){const t=today(),mon=mondayOf(t),sp=splitWeek(mon),n=sp.days.length;
   const did=new Set(Object.values(S.workouts).filter(w=>w.kind==='gym'&&w.date>=mon&&w.date<=t).map(w=>w.focus));
   const base=sp.days.findIndex(x=>x.dow===dowOf(t)&&!did.has(x.name)),open=sp.days.findIndex(x=>!did.has(x.name));
   const i=((base>=0?base:open>=0?open:0)+skip)%n;return {sp,i,x:sp.days[i],onDay:base>=0&&skip===0,all:open<0}}
@@ -2710,7 +2714,7 @@ function splitSession(skip=0){const {sp,x,onDay,all}=splitDay(skip),t=today(),re
   return {focus:x.name,mins:Math.min(75,ex.reduce((a,e)=>a+e.sets.length,0)*3+8),why:`${sp.start&&t<sp.start?`Your gym week starts ${fmtDay(sp.start)}. Until then this is a bonus session.`:onDay?'On your week for today.':all?'All of this week’s sessions are done, so this is extra.':'Next one still open this week.'}${ramp?` Easy start until ${fmtShort(sp.ramp)}: 2 sets each.`:''}${low?' HRV is under your normal, so weights hold.':''}`,
     warmup:x.warmup||'5 min easy bike or rower, then 2 light ramp-up sets of the first lift.',exercises:ex}}
 function splitCard(){const {sp,i}=splitDay(0),mon=mondayOf(today()),did=new Set(Object.values(S.workouts).filter(w=>w.kind==='gym'&&w.date>=mon).map(w=>w.focus));
-  return `<section class="card"><div class="card-h"><h2>Gym week</h2><span class="aside">${sp.days.filter(x=>did.has(x.name)).length} of ${sp.days.length} done</span></div><ul class="list">${sp.days.map((x,k)=>`<li class="item"><div class="body"><div class="t">${did.has(x.name)?'<span class="badge" style="background:var(--good)">Done</span>':k===i?'<span class="badge" style="background:var(--gym)">Next</span>':''}${esc(DOW[x.dow-1])} · ${esc(x.name)}</div><div class="s">${esc(x.ex.map(e=>e.n).join(' · '))}</div></div></li>`).join('')}</ul>${sp.note?`<p class="note">${esc(sp.note)}</p>`:''}</section>`}
+  return `<section class="card"><div class="card-h"><h2>Gym week</h2><span class="aside">${sp.days.filter(x=>did.has(x.name)).length} of ${sp.days.length} done</span>${weekOn()?'<button class="btn small" data-a="wkEdit">Change days</button>':''}</div><ul class="list">${sp.days.map((x,k)=>`<li class="item"><div class="body"><div class="t">${did.has(x.name)?'<span class="badge" style="background:var(--good)">Done</span>':k===i?'<span class="badge" style="background:var(--gym)">Next</span>':''}${esc(DOW[x.dow-1])} · ${esc(x.name)}</div><div class="s">${esc(x.ex.map(e=>e.n).join(' · '))}</div></div></li>`).join('')}</ul>${sp.note?`<p class="note">${esc(sp.note)}</p>`:''}</section>`}
 /* a plan file: {app:'rcmp-plan', name, settings:{…}} merges over the current settings, with undo */
 async function loadPlan(j){const prev=clean(S.settings),p=j.settings||{};await safe(()=>saveSettings({...prev,...p,confirmed:true}));setDraft=null;render();toast(`${j.name||'Plan'} loaded`,()=>{safe(()=>saveSettings(prev));setDraft=null})}
 
@@ -3178,7 +3182,7 @@ function lvBanner(){if(!LIVE||tab==='gym')return '';const n=LIVE.ex.reduce((a,e)
   return `<section class="nudge lv-banner"><div class="nudge-t"><b>${esc(LIVE.focus||'Session')} in progress</b><small>${n} sets done · started ${new Date(LIVE.started).toTimeString().slice(0,5)}</small></div><div class="nudge-a"><button class="btn small primary" data-a="lvOpen">Back to it</button></div></section>`}
 
 /* ---------- friends: joining with an invite code, the onboarding wizard, connections, the owner's panel ---------- */
-const BUILD='r28a'; // replaced by build.mjs with the build id
+const BUILD='r29a'; // replaced by build.mjs with the build id
 // a Home Screen app resumed from the background never reloads by itself: look for a newer build when it comes back
 let lastVerCheck=0;
 async function checkUpdate(){if(BUILD==='dev'||hasClaude()||Date.now()-lastVerCheck<6e4)return;lastVerCheck=Date.now();
@@ -3554,7 +3558,27 @@ function picData(s){if(PICS[s])return PICS[s];if(!picIdx){picIdx='…';fetch('pa
 /* ---------- Today, rebuilt: food first, one list, everything logs in place ---------- */
 // Nothing personal lives in this file. A plan (settings.week, menu, split, care, band, waistGoal, pause) is loaded as data.
 const slotNow=()=>{const h=new Date().getHours();return h<11?'Breakfast':h<16?'Lunch':h<18?'Snack':'Dinner'};
-const weekPlan=d=>{const w=S.settings.week;return !isFriend()&&w&&w.days&&d>=(w.start||'')?w.days[dowOf(d)]||null:null};
+/* the planned week, day by day. Days can be swapped for one week (plans/week-<monday>.order) or for good (settings.week.days);
+   a class that is booked or logged on another day trades places with what was planned there, so the gym moves by itself */
+const weekOn=()=>{const w=S.settings.week;return !isFriend()&&w&&w.days?w:null};
+const DK=[1,2,3,4,5,6,7];
+const goodOrder=o=>Array.isArray(o)&&o.length===7&&DK.every(n=>o.includes(n));
+let _wk={};
+function weekOrder(mon){const w=weekOn();if(!w)return null;const cal=calRows();
+  if(_wk.v!==dataVer||_wk.ws!==S.workouts||_wk.p!==S.plans||_wk.w!==w||_wk.c!==cal)_wk={v:dataVer,ws:S.workouts,p:S.plans,w,c:cal,m:{}};
+  if(_wk.m[mon])return _wk.m[mon];
+  const own=S.plans['week-'+mon],man=!!(own&&goodOrder(own.order)),o=man?own.order.slice():DK.slice(),at=i=>w.days[o[i]]||{},moved=new Set();
+  const fits=(i,x)=>at(i).k===x.k&&(x.k!=='gym'||!x.f||at(i).n===x.f);
+  const real=DK.map((_,i)=>{const d=addDays(mon,i);if(d<(w.start||''))return [];
+    const did=workoutsOn(d).filter(z=>z.kind!=='walk').map(z=>({k:z.kind,f:z.focus&&Object.values(w.days).some(q=>q.n===z.focus)?z.focus:null}));
+    return did.length?did:man||d<today()?[]:calDay(d).filter(r=>r.kind&&r.kind!=='gym').map(r=>({k:r.kind,f:null}))});
+  const lock=real.map((r,i)=>r.some(x=>fits(i,x)));
+  real.forEach((r,i)=>{if(lock[i])return;for(const x of r){let j=-1;for(let z=0;z<7;z++)if(z!==i&&!lock[z]&&fits(z,x)&&(j<0||Math.abs(z-i)<Math.abs(j-i)))j=z;
+    if(j>=0){[o[i],o[j]]=[o[j],o[i]];lock[i]=true;moved.add(i);moved.add(j);break}}});
+  return _wk.m[mon]={o,man,moved}}
+const weekPlan=d=>{const w=weekOn();if(!w||d<(w.start||''))return null;const r=weekOrder(mondayOf(d));return w.days[r.o[dowOf(d)-1]]||null};
+// where a gym day sits in a given week, 1 to 7
+const gymDow=(name,mon)=>{const w=weekOn();if(!w||addDays(mon,6)<(w.start||''))return null;const i=weekOrder(mon).o.findIndex(n=>(w.days[n]||{}).n===name);return i<0?null:i+1};
 const weekStart=()=>{const w=S.settings.week;return !isFriend()&&w&&w.days&&w.start||null};
 const isRecomp=()=>S.settings.goalType==='recomp';
 const bandOf=st=>Array.isArray(st.band)&&num(st.band[0])!=null&&num(st.band[1])!=null?[num(st.band[0]),num(st.band[1])]:[r1(st.goalKg-1),r1(st.goalKg+1)];
@@ -3675,7 +3699,7 @@ function dayList(d){const {pin,groups}=dayItems(d),all=[...pin,...groups.flatMap
       return `<button class="grp linkbtn" data-a="grpT" data-k="${k}" data-o="${op?1:0}" aria-expanded="${op}"><b>${l}</b><span>${nd===it.length?'Done':`${nd} of ${it.length}`}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>${op?`<ul class="list">${it.map(dayRow).join('')}</ul>${k==='pm'&&ph.label?`<p class="note" style="margin:2px 0 10px">Skin week ${careWeek(c,d)}: ${esc(ph.label)}</p>`:''}`:''}`}).join('')}</section>`}
 
 function weekStrip(){const t=today(),mon=mondayOf(sel),n=weekCount(mon),goal=S.settings.weekly;
-  return `<section class="wall"><div class="wall-head"><h2><b class="num">${n}</b><span>/${goal}</span> ${mon===mondayOf(t)?'this week':'that week'}</h2><button class="inline" data-a="goProg" data-p="training">Last 5 weeks</button></div>
+  return `<section class="wall"><div class="wall-head"><h2><b class="num">${n}</b><span>/${goal}</span> ${mon===mondayOf(t)?'this week':'that week'}</h2>${weekOn()?'<button class="inline" data-a="wkEdit">Change days</button>':'<button class="inline" data-a="goProg" data-p="training">Last 5 weeks</button>'}</div>
     <div class="wk">${[...Array(7)].map((_,i)=>{const d=addDays(mon,i),ks=kindsOn(d),P=weekPlan(d),on=ks.length,bg=on?(on>1?`background:linear-gradient(135deg,${KINDS[ks[0]].c} 50%,${KINDS[ks[1]].c} 50%)`:`background:${KINDS[ks[0]].c}`):'',nm=on?KINDS[ks[0]].label:P?P.n.split(':')[0]:'';
       return `<button class="wk-d${on?' on':''}${d===sel?' sel':''}" data-a="pick" data-d="${d}"${d>t?' disabled':''} aria-pressed="${d===sel}" aria-label="${fmtDay(d)}: ${esc(nm||'nothing')}"><small>${DOW[i]}</small><span class="tile${on?' on':''}" data-d="${d}" style="${bg}"><span>${parseYmd(d).getDate()}</span></span><em>${esc(nm)}</em></button>`}).join('')}</div></section>`}
 function dayLog(d){const ws=workoutsOn(d);
@@ -3692,6 +3716,33 @@ function goalLine(){const st=S.settings;if(isRecomp()){const b=bandOf(st);return
 function todayView(){const t=today();
   return dropBlock(sel)+(!hasClaude()&&!useGas()?`<section class="nudge"><div class="nudge-t"><b>Connect your data</b><small>This copy of RCMP isn’t linked to your Google backend yet, so it only saves on this device.</small></div><div class="nudge-a"><button class="btn small primary" data-a="tab" data-t="setup">Connect</button></div></section>`:'')
     +mirCard()+(sel===t?lvBanner():'')+fuelCard(sel)+dayList(sel)+weekStrip()+dayLog(sel)+(sel===t?staleAlarm()+reviewCard()+weekReview()+fitbodNudge():'')}
+
+/* change days: tap one, tap another, they trade places */
+let wkE=null;
+function openWeek(){const w=weekOn();if(!w)return;const t=today(),m0=mondayOf(t),first=w.start&&mondayOf(w.start)>m0?mondayOf(w.start):m0;wkE={first,mon:first,every:false,pick:null,o:weekOrder(first).o.slice(),was:null};wkE.was=wkE.o.join();
+  openSheet(head('Change days')+'<div id="wkOut"></div>');wkDraw()}
+function wkHeavy(o,w){const out=[],k=i=>{const x=w.days[o[i]]||{};return x.k==='gym'&&/lower|legs/i.test(x.n)?'legs':['lagree','hyrox'].includes(x.k)?x.k:null},nm=i=>w.days[o[i]].n;
+  for(let i=0;i<7;i++){const j=(i+1)%7;if(k(i)&&k(j)&&(i<6||wkE.every))out.push(`${nm(i)} on ${DOW[i]} and ${nm(j)} on ${DOW[j]}`)}return out}
+function wkDraw(){const w=weekOn(),e=wkE,out=$('#wkOut');if(!out||!w)return;const t=today(),chg=e.o.join()!==e.was,hv=wkHeavy(e.o,w),seg=[[e.first,e.first===mondayOf(t)?'This week':'Week of '+fmtShort(e.first)],[addDays(e.first,7),e.first===mondayOf(t)?'Next week':'Week of '+fmtShort(addDays(e.first,7))]];
+  out.innerHTML=`<div class="seg sheet-seg three" role="tablist">${seg.map(([m,l])=>`<button role="tab" data-a="wkTab" data-m="${m}" aria-selected="${!e.every&&e.mon===m}">${l}</button>`).join('')}<button role="tab" data-a="wkTab" data-m="" aria-selected="${e.every}">Every week</button></div>
+    <p class="note" style="margin:10px 0 6px" role="status">${e.pick==null?'Tap a day, then the day to swap it with.':`Swap ${esc(w.days[e.o[e.pick]].n)} with which day?`}</p>
+    <ul class="list wk-e">${DK.map((_,i)=>{const d=addDays(e.mon,i),x=w.days[e.o[i]]||{n:'Open'},did=e.every?[]:workoutsOn(d).filter(z=>z.kind!=='walk'),bk=e.every?null:calDay(d).find(r=>r.kind&&r.kind!=='gym'),past=!e.every&&(d<t||did.length>0||d<(w.start||''));
+      return `<li><button data-a="wkPick" data-i="${i}" aria-pressed="${e.pick===i}"${past?' disabled':''}><span class="wk-n">${DOW[i]}${e.every?'':`<small>${parseYmd(d).getDate()}</small>`}</span><i style="background:${(KINDS[x.k]||{c:'var(--empty)'}).c}"></i><span class="wk-t"><b>${esc(x.n)}</b><small>${did.length?'Done: '+did.map(z=>esc(z.focus||(KINDS[z.kind]||KINDS.other).label)).join(', '):[x.s?esc(x.s):'',bk?`${KINDS[bk.kind].label} booked ${esc(bk.start||'')}`:''].filter(Boolean).join(' · ')}</small></span></button></li>`}).join('')}</ul>
+    ${hv.length?`<p class="due" style="margin-top:10px">Two leg-heavy days in a row: ${hv.map(esc).join('; ')}. It works, but leave a day between them if you can.</p>`:''}
+    <div class="actions"><button class="btn primary" data-a="wkSave"${chg?'':' disabled'}>Save</button>${!e.every&&S.plans['week-'+e.mon]&&goodOrder(S.plans['week-'+e.mon].order)?'<button class="btn ghost" data-a="wkReset">Back to the usual week</button>':''}</div>
+    <p class="note">${e.every?'This becomes your usual week from now on. Weeks you changed on their own stay as they are.':'Booked classes in your calendar and sessions you log on another day move the plan by themselves.'}</p>`}
+Object.assign(A,{wkEdit:()=>openWeek(),
+  wkTab:b=>{const e=wkE;e.pick=null;e.every=!b.dataset.m;if(!e.every)e.mon=b.dataset.m;e.o=e.every?DK.slice():weekOrder(e.mon).o.slice();e.was=e.o.join();sheetDirty=false;wkDraw()},
+  wkPick:b=>{const i=+b.dataset.i,e=wkE;if(e.pick==null)e.pick=i;else{if(e.pick!==i)[e.o[i],e.o[e.pick]]=[e.o[e.pick],e.o[i]];e.pick=null}sheetDirty=e.o.join()!==e.was;wkDraw();const f=document.querySelector(`.wk-e [data-i="${i}"]`);if(f)f.focus({preventScroll:true})},
+  wkSave:async()=>{const e=wkE,o=e.o.slice();sheetDirty=false;closeSheet();
+    if(e.every){const prev=clean(S.settings),st=clean(prev),old=st.week.days,days={};DK.forEach((n,i)=>{if(old[o[i]])days[n]=old[o[i]]});
+      // weeks changed on their own point at the old numbering: translate them so they don't shift
+      const fix=Object.entries(S.plans).filter(([k,p])=>/^week-/.test(k)&&k.slice(5)>=mondayOf(today())&&p&&goodOrder(p.order)).map(([k,p])=>[k,clean(p)]);
+      st.week.days=days;if(st.split)st.split.days=st.split.days.map(x=>{const i=DK.find(n=>days[n]&&days[n].n===x.name);return i?{...x,dow:i}:x});
+      await safe(async()=>{await saveSettings(st);for(const [k,p] of fix)await put('plans',k,{...p,order:p.order.map(n=>o.indexOf(n)+1)})});
+      toast('Your usual week is changed',()=>safe(async()=>{await saveSettings(prev);for(const [k,p] of fix)await put('plans',k,p)}));return}
+    const k='week-'+e.mon,prev=S.plans[k]?clean(S.plans[k]):null;if(await safe(()=>put('plans',k,{week:true,order:o,t:Date.now()})))toast('Week changed',()=>safe(()=>prev?put('plans',k,prev):del('plans',k)))},
+  wkReset:async()=>{const k='week-'+wkE.mon,prev=clean(S.plans[k]);sheetDirty=false;closeSheet();if(await safe(()=>del('plans',k)))toast('Back to the usual week',()=>safe(()=>put('plans',k,prev)))}});
 
 /* recomp: the scale holds, the waist moves */
 function recompCall(add){const st=S.settings,t=today(),w0=ma7(t),B=bandOf(st),W=waists(),hold=st.holdUntil&&t<st.holdUntil,top=hold?num(st.holdMax)||B[1]:B[1];
