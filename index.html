@@ -7,8 +7,9 @@
 <meta name="theme-color" content="#0B0D17">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="RCMP">
-<title>RCMP 2027</title>
-<meta name="claude:search" content="A personal training, food and recovery log for the phone. It shows calories and protein left, logs usual meals in one tap or from a pasted line, tracks batch-cooked pots by weight, and keeps one daily checklist with weigh-in, training, routine and vitamins. Dark night-sky look with a gym mode, charts and a coach. Also called a recomp tracker, macro tracker or workout log.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>RCMP</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23A8A9FC'/%3E%3Cstop offset='1' stop-color='%237FD8BE'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='12' cy='12' r='12' fill='url(%23g)'/%3E%3Ctext x='12' y='16.6' text-anchor='middle' font-family='Arial' font-size='13' fill='%230B0D17'%3ER%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3048,7 +3049,7 @@ function picSlug(name){const lo=String(name||'').toLowerCase().trim(),s=exSlug(l
   // last resort: the longest known name whose words all appear in this one ("pause back squat" → back squat)
   const w=new Set(n.split(' '));let best=null;for(const k in _exN){const kw=k.split(' ');if(kw.length>1&&kw.every(x=>w.has(x))&&(!best||k.length>best.length))best=k}
   return best?_exN[best]:null}
-function exPic(name,cls='ex-pic'){const s=picSlug(name);if(!s)return '';if(hasClaude()){const d=picData(s);return d?`<span class="${cls}" aria-hidden="true"><img src="${d[0]}" alt=""><img src="${d[1]}" alt=""></span>`:`<span class="${cls}" aria-hidden="true"></span>`}
+function exPic(name,cls='ex-pic'){const s=picSlug(name);if(!s)return '';if(true){const d=picData(s);return d?`<span class="${cls}" aria-hidden="true"><img src="${d[0]}" alt=""><img src="${d[1]}" alt=""></span>`:`<span class="${cls}" aria-hidden="true"></span>`}
   return `<span class="${cls}" aria-hidden="true"><img src="ex/${s}-0.jpg" alt="" loading="lazy"><img src="ex/${s}-1.jpg" alt="" loading="lazy"></span>`}
 const LVKEY='rcmp.live';let LIVE=null;try{LIVE=JSON.parse(localStorage.getItem(LVKEY)||'null')}catch(e){}
 const lvSave=()=>{try{if(LIVE)localStorage.setItem(LVKEY,JSON.stringify(LIVE));else localStorage.removeItem(LVKEY)}catch(e){}};
@@ -3167,7 +3168,7 @@ function lvBanner(){if(!LIVE||tab==='gym')return '';const n=LIVE.ex.reduce((a,e)
   return `<section class="nudge lv-banner"><div class="nudge-t"><b>${esc(LIVE.focus||'Session')} in progress</b><small>${n} sets done · started ${new Date(LIVE.started).toTimeString().slice(0,5)}</small></div><div class="nudge-a"><button class="btn small primary" data-a="lvOpen">Back to it</button></div></section>`}
 
 /* ---------- friends: joining with an invite code, the onboarding wizard, connections, the owner's panel ---------- */
-const BUILD='r27d'; // replaced by build.mjs with the build id
+const BUILD='r27e'; // replaced by build.mjs with the build id
 // a Home Screen app resumed from the background never reloads by itself: look for a newer build when it comes back
 let lastVerCheck=0;
 async function checkUpdate(){if(BUILD==='dev'||hasClaude()||Date.now()-lastVerCheck<6e4)return;lastVerCheck=Date.now();
@@ -3182,7 +3183,7 @@ const JOIN_Q=(()=>{try{return (new URLSearchParams(location.search).get('join')|
 const localOnly=()=>{try{return localStorage.getItem('rcmp.localOnly')==='1'}catch(e){return false}};
 // the join screen: the installable app without an account (opened locally it stays the old local app unless there's a ?join= link)
 const needsJoin=()=>!hasClaude()&&!useGas()&&!localOnly()&&(!!JOIN_Q||location.protocol!=='file:');
-let JN={step:'code',code:JOIN_Q,name:'',err:'',busy:false};
+let JN={step:BACKEND?'code':'connect',code:JOIN_Q,name:'',err:'',busy:false};
 const iosBrowser=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)&&navigator.standalone===false;
 function gateView(){
   if(needsJoin())return joinView();
@@ -3192,7 +3193,7 @@ function gateView(){
   return ''}
 function joinView(){const j=JN,err=j.err?`<p class="note err" role="alert">${esc(j.err)}</p>`:'';
   const hero=`<div class="gate-hero"><h2 class="gate-t">Train, eat and recover <em>on purpose</em>.</h2><p class="note">Weight, training, food and recovery in one place, with a coach that reads your own numbers.</p></div>`;
-  if(j.step==='connect')return `<section class="gate-v">${hero}${connectCard()}<button class="linkbtn" data-a="jnBack">Back</button></section>`;
+  if(j.step==='connect')return `<section class="gate-v">${hero}${connectCard()}${BACKEND?'<button class="linkbtn" data-a="jnBack">Back</button>':''}</section>`;
   if(j.step==='name')return `<section class="gate-v">${hero}<section class="card"><h3>What should the coach call you?</h3>
     <label style="margin-top:10px">Your first name<input id="jnName" data-jn="name" value="${esc(j.name)}" autocomplete="given-name" maxlength="40"></label>${err}
     <div class="actions"><button class="btn primary" data-a="jnName">Continue</button><button class="btn ghost" data-a="jnBack">Back</button></div></section></section>`;
@@ -3712,5 +3713,6 @@ const _render=render;render=function(){_render();if(mode!=='loading'){setTimeout
 try{const h=window.claude&&window.claude.hot;if(h&&h.data){fastTxt=h.data.f||'';if(VIEWS[h.data.t])tab=h.data.t}if(h&&h.snapshot)h.snapshot(()=>({t:tab,f:fastTxt}))}catch(e){}
 render();initStore();initAI();initAssets();if(LIVE)lvTicker();
 </script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>
