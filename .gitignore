@@ -1,0 +1,4 @@
+.DS_Store
+*plan*.json
+*backup*.json
+rcmp-data*.json
