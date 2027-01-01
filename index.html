@@ -3309,7 +3309,7 @@ function signOut(){if(!signOutAsk){signOutAsk=true;render();setTimeout(()=>{sign
 let FR={data:null,busy:false,err:'',code:null,codeFor:null,ask:null};
 async function frLoad(){if(FR.busy)return;FR.busy=true;FR.err='';schedule();try{FR.data=await gas('friends')}catch(e){FR.err=e.message||'Couldn’t load your friends'}FR.busy=false;schedule()}
 const inviteText=c=>`Join me on RCMP, my training and nutrition tracker. Open ${APP_URL}?join=${c} on your phone, add it to your Home Screen, and enter the code ${c}. The code works for 14 days. Setup guide: ${GUIDE}`;
-function friendsCard(){if(!isOwnerGas())return '';if(!FR.data&&!FR.busy&&!FR.err)setTimeout(frLoad,0);const d=FR.data;
+function friendsCard(){if(!BACKEND||!isOwnerGas())return '';if(!FR.data&&!FR.busy&&!FR.err)setTimeout(frLoad,0);const d=FR.data;
   const when=t=>t?ago(t):'never';
   const users=d?d.users.filter(u=>!u.revoked):[],gone=d?d.users.filter(u=>u.revoked):[];
   return `<section class="card"><div class="card-h"><h2>Friends</h2><span class="aside">${d?users.length+' of '+d.max:''}</span></div>
